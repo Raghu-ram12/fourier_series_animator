@@ -1,0 +1,172 @@
+Nice project idea—this is a perfect mix of math, simulation, and visualization.
+
+To keep us focused, let’s aim for this goal first:
+
+A Python program that takes a closed 2D path (say, sampled points of some curve) and animates its reconstruction using rotating circles (epicycles) computed from the discrete Fourier transform (DFT).
+
+Then you can later extend it into a full “plotter” UI (e.g., draw with mouse, load SVG, sliders for number of circles, etc.).
+
+Step 0: Core idea in your own words
+At a high level:
+
+Represent the 2D curve as complex numbers 
+z
+n
+=
+x
+n
++
+i
+y
+n
+z 
+n
+​
+ =x 
+n
+​
+ +iy 
+n
+​
+ .
+
+Compute the Fourier coefficients with an FFT/DFT 
+Z
+k
+=
+FFT
+(
+z
+n
+)
+Z 
+k
+​
+ =FFT(z 
+n
+​
+ ).
+
+Each coefficient 
+Z
+k
+Z 
+k
+​
+  is a circle:
+
+radius = 
+∣
+Z
+k
+∣
+∣Z 
+k
+​
+ ∣
+
+angular speed = 
+2
+π
+k
+/
+T
+2πk/T (or similar, depending on indexing)
+
+phase = 
+arg
+⁡
+Z
+k
+argZ 
+k
+​
+ 
+
+Sum all circle tip positions over time to reconstruct the curve.
+
+Before jumping into code, it helps to fix the minimal architecture.
+
+Step 1: Minimal architecture for your plotter
+Target stack:
+
+Python
+
+numpy for FFT
+
+matplotlib for animation (FuncAnimation) or pygame if you prefer game‑style loops
+
+Data: start with a predefined parametric curve (e.g., circle, square, heart) sampled into points.
+
+Basic pipeline:
+
+Generate or load points
+
+Example: sample a parametric function 
+(
+x
+(
+t
+)
+,
+y
+(
+t
+)
+)
+(x(t),y(t)) for 
+t
+t in 
+[
+0
+,
+2
+π
+]
+[0,2π].
+
+Store as points = np.array([x, y]).T or as complex array z = x + 1j*y.
+
+Convert to complex and compute FFT
+
+Z = np.fft.fft(z)
+
+N = len(z); frequencies correspond to indices in Z.
+
+Build epicycle data structure
+
+For each frequency k, store:
+
+amplitude = abs(Z[k]) / N
+
+phase = np.angle(Z[k])
+
+angular frequency = 2*np.pi*k/N (or shift around zero using fftshift).
+
+Sort components by amplitude descending so big circles are drawn first.
+
+Animation loop
+
+Time parameter t goes from 0 to 1 (normalized period).
+
+At each frame:
+
+Start from origin (or some base offset).
+
+For each epicycle:
+
+Update its endpoint using:
+
+center += radius * np.exp(1j * (2*np.pi*freq*t + phase))
+
+Draw the circle and radius line.
+
+Store the final tip of the last epicycle into a path buffer to show the drawn curve.
+
+Add controls (later)
+
+Number of epicycles to include.
+
+Speed of animation.
+
+Option to load custom shapes (e.g., from image or SVG)
