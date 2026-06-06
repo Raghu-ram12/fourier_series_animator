@@ -9,22 +9,17 @@ def get_coordinates(filename, samples_per_segment=40):
     paths, attributes = svg2paths(filename)
 
     complex_coordinates = []
-    segment_breaks = []  # Track where segments break
 
-    coord_idx = 0
     for path in paths:
         for segment in path:
             for t in np.linspace(0, 1, samples_per_segment, endpoint=False):
                 point = segment.point(t)
                 complex_coordinates.append(complex(point.real, point.imag))
-                coord_idx += 1
 
         end_point = path[-1].end
         complex_coordinates.append(complex(end_point.real, end_point.imag))
-        segment_breaks.append(coord_idx)  # Mark end of path
-        coord_idx += 1
 
-    return np.conjugate(np.array(complex_coordinates, dtype=np.complex128)), segment_breaks
+    return np.conjugate(np.array(complex_coordinates, dtype=np.complex128))
 
 
 def compute_epicycles(cords, n_terms=None):
@@ -55,7 +50,7 @@ def compute_epicycles(cords, n_terms=None):
 
 def epicycles_pos_at_t(epicycles, t):
    
-    pos = 0 + 0j
+    pos = -10 + 0j
     centers = []
     ends = []
 
@@ -108,7 +103,7 @@ def get_plot_limits(epicycles, n_frames, pad_ratio=0.08):
 
 
 def animate_epicycles(filename, interval=25, n_terms=None, samples_per_segment=20):
-    cords, segment_breaks = get_coordinates(filename=filename, samples_per_segment=samples_per_segment)
+    cords = get_coordinates(filename=filename, samples_per_segment=samples_per_segment)
     N = len(cords)
 
     epicycles = compute_epicycles(cords=cords, n_terms=n_terms)
@@ -126,15 +121,12 @@ def animate_epicycles(filename, interval=25, n_terms=None, samples_per_segment=2
     axis.set_ylim(ymin, ymax)
     axis.set_aspect("equal", adjustable="box")
 
-    # Create separate line objects for each segment
-    traced_lines = []
-    for _ in range(len(segment_breaks)):
-        line, = axis.plot([], [], color="cyan", lw=1, alpha=0.8)
-        traced_lines.append(line)
-    
+   
+
+    traced_line, = axis.plot([], [], color="cyan", lw=1, alpha=0.8)
     original_curve, = axis.plot(cords.real, cords.imag, color="gray", lw=0.5, alpha=0.35)
 
-    traced_points = [[] for _ in range(len(segment_breaks))]  # Separate points for each segment
+    traced_points = []
     vectors = []
     circles = []
 
@@ -147,8 +139,8 @@ def animate_epicycles(filename, interval=25, n_terms=None, samples_per_segment=2
         vectors.append(vector)
 
     def init():
-        for line in traced_lines:
-            line.set_data([], [])
+        traced_points=[]
+        traced_line.set_data([], [])
 
         for vector in vectors:
             vector.set_data([], [])
@@ -157,7 +149,7 @@ def animate_epicycles(filename, interval=25, n_terms=None, samples_per_segment=2
             circle.center = (0, 0)
             circle.radius = 0
 
-        return traced_lines + [original_curve] + vectors + circles
+        return [traced_line, original_curve] + vectors + circles
 
     def update(frame):
         t = frame / N
@@ -172,23 +164,11 @@ def animate_epicycles(filename, interval=25, n_terms=None, samples_per_segment=2
 
             vectors[i].set_data([c.real, e.real], [c.imag, e.imag])
 
-        # Determine which segment this frame belongs to
-        segment_idx = 0
-        for i, break_point in enumerate(segment_breaks):
-            if frame < break_point:
-                segment_idx = i
-                break
-        
-        # Add point to the correct segment
-        traced_points[segment_idx].append(tip)
-        
-        # Update all segment lines
-        for i, points in enumerate(traced_points):
-            if points:
-                traced_array = np.array(points, dtype=np.complex128)
-                traced_lines[i].set_data(traced_array.real, traced_array.imag)
+        traced_points.append(tip)
+        traced_array = np.array(traced_points, dtype=np.complex128)
+        traced_line.set_data(traced_array.real, traced_array.imag)
 
-        return traced_lines + [original_curve] + vectors + circles
+        return [traced_line, original_curve] + vectors + circles
 
     ani = FuncAnimation(
         figure,
@@ -204,4 +184,4 @@ def animate_epicycles(filename, interval=25, n_terms=None, samples_per_segment=2
     return ani
 
 
-ani = animate_epicycles("phone.svg", interval=25)
+ani = animate_epicycles("svg_examples/heart.svg", interval=25)
